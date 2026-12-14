@@ -71,7 +71,7 @@ from constants import (
     SYNTHETIC_CSV_PATH,
     MODELS_DIR,
 )
-from model_registry import get_model_path, load_manifest
+from model_registry import get_model_path, load_manifest, load_model
 from ood import MahalanobisOOD
 try:
     from features import compute_biochemical_indices, compute_intra_fruit_differential
@@ -266,20 +266,21 @@ class ApplePredictor:
 
     def _load_models(self) -> None:
         """Load all registered models."""
-        # 1. Pesticide treatment models
-        synth_path = get_model_path("treatment_3class_synthetic")
-        real_path = get_model_path("treatment_3class_real")
+        def _safe_load_registered(key: str):
+            try:
+                return load_model(key, verify_sha256=True)
+            except FileNotFoundError:
+                return None
 
-        self.pesticide_model_synth = joblib.load(synth_path) if synth_path and synth_path.exists() else None
-        self.pesticide_model_real = joblib.load(real_path) if real_path and real_path.exists() else None
+        # 1. Pesticide treatment models (SHA-256 verified via model_registry)
+        self.pesticide_model_synth = _safe_load_registered("treatment_3class_synthetic")
+        self.pesticide_model_real = _safe_load_registered("treatment_3class_real")
 
         # 2. Ripeness model
-        rip_path = get_model_path("ripeness_classifier")
-        self.ripeness_model = joblib.load(rip_path) if rip_path and rip_path.exists() else None
+        self.ripeness_model = _safe_load_registered("ripeness_classifier")
 
         # 3. Variety model
-        var_path = get_model_path("variety_classifier")
-        self.variety_model = joblib.load(var_path) if var_path and var_path.exists() else None
+        self.variety_model = _safe_load_registered("variety_classifier")
 
         # 4. Brix models
         brix_best_path = PROJECT_ROOT / "models" / "quality" / "brix_as7265x_18channel_best.joblib"

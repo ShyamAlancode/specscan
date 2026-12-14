@@ -23,7 +23,7 @@ from typing import Callable, Optional
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GroupKFold, LeaveOneGroupOut
+from sklearn.model_selection import GroupKFold, LeaveOneGroupOut, permutation_test_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
@@ -32,7 +32,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import Ridge
 from sklearn.metrics import (
     accuracy_score, balanced_accuracy_score, f1_score,
-    r2_score, mean_absolute_error,
+    r2_score, mean_absolute_error, roc_auc_score,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -208,8 +208,53 @@ def load_task(task: TaskSpec) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, np.
     return df, X, y, groups
 
 
-def cross_validate(task: TaskSpec, X, y, groups) -> dict:
-    """Honest GroupKFold (or LOGO if too few groups) evaluation. No shortcuts."""
+def compute_reliability_summary(task: TaskSpec, cv_result: dict) -> str:
+    """Build a fresh reliability summary directly from CV results so it never goes stale."""
+    n_samples = cv_result["n_samples"]
+    n_groups = cv_result["n_groups"]
+    n_folds = cv_result["n_folds"]
+    pval = cv_result.get("permutation_pvalue")
+    pval_str = f", perm p={pval:.4f}" if pval is not None else ""
+
+    if task.kind == "classification":
+        acc = cv_result.get("oof_accuracy", cv_result["mean_accuracy"])
+        bal = cv_result.get("oof_balanced_accuracy", cv_result["mean_balanced_accuracy"])
+        chance = cv_result["chance_level"]
+        auroc = cv_result.get("oof_auroc")
+        auroc_str = f", AUROC={auroc:.3f}" if auroc is not None else ""
+        if acc < chance:
+            verdict = "UNRELIABLE (BELOW CHANCE)"
+        elif abs(acc - chance) < 0.03 or (pval is not None and pval >= 0.05):
+            verdict = "UNRELIABLE (NOT SIGNIFICANT / AT CHANCE)"
+        elif acc - chance < 0.15:
+            verdict = "WEAK SIGNAL"
+        else:
+            verdict = "ABOVE CHANCE (RESEARCH BASELINE)"
+        return (
+            f"{verdict}. {n_groups} physical fruits / {n_samples} scans, "
+            f"{n_folds}-fold group CV: pooled OOF accuracy={acc:.2%}, "
+            f"balanced_acc={bal:.2%} vs chance={chance:.2%}{auroc_str}{pval_str}."
+        )
+
+    r2 = cv_result.get("oof_r2", cv_result["mean_r2"])
+    mae = cv_result.get("oof_mae", cv_result["mean_mae"])
+    verdict = "DOES NOT WORK (R^2 <= 0)" if r2 <= 0 else "MODEST REGRESSION SIGNAL"
+    return (
+        f"{verdict}. {n_groups} physical fruits / {n_samples} scans, "
+        f"{n_folds}-fold group CV: pooled OOF R^2={r2:.4f}, MAE={mae:.4f}{pval_str}."
+    )
+
+
+def cross_validate(
+    task: TaskSpec,
+    X,
+    y,
+    groups,
+    run_permutation: bool = False,
+    n_permutations: int = 100,
+    random_state: int = 42,
+) -> dict:
+    """Honest GroupKFold (or LOGO if too few groups) evaluation with pooled OOF metrics."""
     n_groups = len(set(groups))
     n_splits = min(5, n_groups)
 
@@ -220,6 +265,10 @@ def cross_validate(task: TaskSpec, X, y, groups) -> dict:
 
     fold_scores = []
     fold_secondary = []
+    oof_true = []
+    oof_pred = []
+    oof_prob_pos = []
+    can_score_auroc = (task.kind == "classification" and len(np.unique(y)) == 2)
 
     for train_idx, test_idx in splitter.split(X, y, groups):
         model = task.model_builder()
@@ -229,9 +278,18 @@ def cross_validate(task: TaskSpec, X, y, groups) -> dict:
             model.fit(X[train_idx], y[train_idx])
             preds = model.predict(X[test_idx])
 
+            oof_true.extend(y[test_idx].tolist())
+            oof_pred.extend(preds.tolist())
+
             if task.kind == "classification":
                 fold_scores.append(accuracy_score(y[test_idx], preds))
                 fold_secondary.append(balanced_accuracy_score(y[test_idx], preds))
+                if can_score_auroc and hasattr(model, "predict_proba"):
+                    probs = model.predict_proba(X[test_idx])
+                    if probs.shape[1] == 2:
+                        oof_prob_pos.extend(probs[:, 1].tolist())
+                    else:
+                        can_score_auroc = False
             else:
                 fold_scores.append(r2_score(y[test_idx], preds))
                 fold_secondary.append(mean_absolute_error(y[test_idx], preds))
@@ -241,26 +299,57 @@ def cross_validate(task: TaskSpec, X, y, groups) -> dict:
         "n_groups": n_groups,
         "n_samples": len(y),
     }
+    oof_true_arr = np.asarray(oof_true)
+    oof_pred_arr = np.asarray(oof_pred)
+
     if task.kind == "classification":
         result["mean_accuracy"] = float(np.mean(fold_scores))
         result["std_accuracy"] = float(np.std(fold_scores))
         result["mean_balanced_accuracy"] = float(np.mean(fold_secondary))
+        result["oof_accuracy"] = float(accuracy_score(oof_true_arr, oof_pred_arr))
+        result["oof_balanced_accuracy"] = float(balanced_accuracy_score(oof_true_arr, oof_pred_arr))
         result["chance_level"] = task.chance_level
+        if can_score_auroc and len(oof_prob_pos) == len(oof_true_arr):
+            try:
+                result["oof_auroc"] = float(roc_auc_score(oof_true_arr, oof_prob_pos))
+            except ValueError:
+                pass
     else:
         result["mean_r2"] = float(np.mean(fold_scores))
         result["std_r2"] = float(np.std(fold_scores))
         result["mean_mae"] = float(np.mean(fold_secondary))
+        result["oof_r2"] = float(r2_score(oof_true_arr, oof_pred_arr))
+        result["oof_mae"] = float(mean_absolute_error(oof_true_arr, oof_pred_arr))
+
+    if run_permutation:
+        scoring = "accuracy" if task.kind == "classification" else "r2"
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=UserWarning)
+            _, _, pval = permutation_test_score(
+                task.model_builder(),
+                X,
+                y,
+                groups=groups,
+                cv=splitter,
+                scoring=scoring,
+                n_permutations=n_permutations,
+                random_state=random_state,
+                n_jobs=-1,
+            )
+        result["permutation_pvalue"] = float(pval)
+        result["n_permutations"] = int(n_permutations)
 
     return result
 
 
 def save_bundle(task: TaskSpec, model, cv_result: dict, classes=None, feature_cols: Optional[list[str]] = None):
     resolved_cols = list(feature_cols) if feature_cols is not None else list(task.feature_cols)
+    reliability = compute_reliability_summary(task, cv_result)
     bundle = {
         "task": task.name,
         "kind": task.kind,
         "feature_cols": resolved_cols,
-        "reliability": task.reliability,
+        "reliability": reliability,
         "cv_result": cv_result,
         "classes": list(classes) if classes is not None else None,
     }
@@ -278,12 +367,17 @@ def print_report(task: TaskSpec, cv_result: dict):
     if task.kind == "classification":
         acc = cv_result["mean_accuracy"]
         std = cv_result["std_accuracy"]
+        oof_acc = cv_result.get("oof_accuracy", acc)
         chance = cv_result["chance_level"]
-        flag = "BELOW CHANCE" if acc < chance else ("AT CHANCE" if abs(acc - chance) < 0.03 else "ABOVE CHANCE")
-        print(f"Accuracy: {acc:.2%} +/- {std:.2%}   (chance = {chance:.2%})   [{flag}]")
-        print(f"Balanced accuracy: {cv_result['mean_balanced_accuracy']:.2%}")
+        flag = "BELOW CHANCE" if oof_acc < chance else ("AT CHANCE" if abs(oof_acc - chance) < 0.03 else "ABOVE CHANCE")
+        print(f"Pooled OOF Accuracy: {oof_acc:.2%}   (fold mean {acc:.2%} +/- {std:.2%}, chance = {chance:.2%})   [{flag}]")
+        print(f"Pooled OOF Balanced: {cv_result.get('oof_balanced_accuracy', cv_result['mean_balanced_accuracy']):.2%}")
+        if "oof_auroc" in cv_result:
+            print(f"Pooled OOF AUROC:    {cv_result['oof_auroc']:.3f}")
     else:
-        print(f"R^2: {cv_result['mean_r2']:.4f} +/- {cv_result['std_r2']:.4f}   (R^2 <= 0 means worse than predicting the mean)")
-        print(f"MAE: {cv_result['mean_mae']:.4f}")
-    print(f"\nRELIABILITY: {task.reliability}")
+        print(f"Pooled OOF R^2: {cv_result.get('oof_r2', cv_result['mean_r2']):.4f}   (fold mean {cv_result['mean_r2']:.4f} +/- {cv_result['std_r2']:.4f})")
+        print(f"Pooled OOF MAE: {cv_result.get('oof_mae', cv_result['mean_mae']):.4f}")
+    if "permutation_pvalue" in cv_result:
+        print(f"Permutation p-value: {cv_result['permutation_pvalue']:.4f}  (n={cv_result.get('n_permutations', 0)})")
+    print(f"\nRELIABILITY: {compute_reliability_summary(task, cv_result)}")
     print(f"{'='*70}\n")
