@@ -38,8 +38,11 @@ def train_one(task_name: str):
     final_model = task.model_builder()
     final_model.fit(X, y)
 
+    feature_cols = list(task.feature_cols) if task.feature_cols else [
+        c for c in df.columns if c.startswith(task.feature_prefix)
+    ]
     classes = sorted(set(y)) if task.kind == "classification" else None
-    path = save_bundle(task, final_model, cv_result, classes=classes)
+    path = save_bundle(task, final_model, cv_result, classes=classes, feature_cols=feature_cols)
     print(f"Saved: {path}\n")
 
 

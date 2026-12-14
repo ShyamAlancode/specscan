@@ -15,7 +15,7 @@
 > **No reliable cross-apple pesticide signal has been established on the available 28-cube dataset.**
 > Physical validation with the physical sensor and LC-MS/MS chemical ground truth is required before any screening performance claim can be made.
 >
-> See [`AUDIT_CORRECTIONS.md`](AUDIT_CORRECTIONS.md) for the complete third-party audit and all corrections applied.
+> See [`AUDIT_CORRECTIONS.md`](AUDIT_CORRECTIONS.md) for the complete third-party AI audit and all corrections applied.
 
 ---
 

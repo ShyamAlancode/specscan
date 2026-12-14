@@ -37,10 +37,11 @@ import os
 import sys
 
 # Ensure safe Windows PyTorch environment before importing numpy/joblib
-os.environ["PATH"] = ";".join([
-    p for p in os.environ.get("PATH", "").split(";")
-    if "mingw" not in p.lower() and "intel" not in p.lower()
-])
+if os.name == "nt":
+    os.environ["PATH"] = os.pathsep.join([
+        p for p in os.environ.get("PATH", "").split(os.pathsep)
+        if "mingw" not in p.lower() and "intel" not in p.lower()
+    ])
 try:
     import torch
 except Exception:

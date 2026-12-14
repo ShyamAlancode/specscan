@@ -32,10 +32,11 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 # Ensure safe Windows PyTorch environment before importing pandas/numpy
-os.environ["PATH"] = ";".join([
-    p for p in os.environ.get("PATH", "").split(";")
-    if "mingw" not in p.lower() and "intel" not in p.lower()
-])
+if os.name == "nt":
+    os.environ["PATH"] = os.pathsep.join([
+        p for p in os.environ.get("PATH", "").split(os.pathsep)
+        if "mingw" not in p.lower() and "intel" not in p.lower()
+    ])
 try:
     import torch
 except Exception:

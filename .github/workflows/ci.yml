@@ -1,9 +1,8 @@
 # CFRD — GitHub Actions CI
 # Runs the full test suite on every push and pull request.
-# Uses the pinned sklearn 1.5.0 environment to prevent model-loading failures.
+# Uses requirements.txt (keeps scikit-learn==1.5.0 pinned) for Python 3.10/3.11 compatibility.
 #
-# Resume value: "GitHub Actions CI running 99 tests on every push"
-# is a strong signal for ML engineering roles.
+# Runs the full pytest suite (218+ collected test items) on every push and PR.
 
 name: CI
 

@@ -63,7 +63,14 @@ def _pesticide_groups(df: pd.DataFrame) -> pd.Series:
 def _brix_groups(df: pd.DataFrame) -> pd.Series:
     # filenames look like apple1_1_k.jpg -> group by physical fruit "apple1"
     if "filename" in df.columns:
-        return df["filename"].astype(str).str.extract(r"^(apple\d+)", expand=False).fillna("unknown")
+        extracted = df["filename"].astype(str).str.extract(r"^(apple\d+)", expand=False)
+        if extracted.isna().any():
+            bad = df.loc[extracted.isna(), "filename"].unique().tolist()[:5]
+            raise ValueError(
+                f"Cannot derive fruit group for filename(s): {bad}. "
+                "Expected prefix matching 'apple<id>'."
+            )
+        return extracted
     return pd.Series(np.arange(len(df)))
 
 
@@ -179,17 +186,18 @@ TASKS: dict[str, TaskSpec] = {
 
 
 def load_task(task: TaskSpec) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, np.ndarray]:
-    """Returns (df, X, y, groups) for a task, with feature_cols resolved."""
+    """Returns (df, X, y, groups) for a task without mutating the global TaskSpec."""
     df = pd.read_csv(task.csv_path)
 
-    if not task.feature_cols and task.feature_prefix:
-        task.feature_cols = [c for c in df.columns if c.startswith(task.feature_prefix)]
+    feature_cols = list(task.feature_cols) if task.feature_cols else [
+        c for c in df.columns if c.startswith(task.feature_prefix)
+    ]
 
     if task.target_col == "__binary_treated__":
         df = df.copy()
         df["__binary_treated__"] = (df["level"].astype(str).str.lower() != "control").astype(int)
 
-    X = df[task.feature_cols].to_numpy(dtype=float)
+    X = df[feature_cols].to_numpy(dtype=float)
     y = df[task.target_col].to_numpy()
 
     if task.group_col is not None:
@@ -246,11 +254,12 @@ def cross_validate(task: TaskSpec, X, y, groups) -> dict:
     return result
 
 
-def save_bundle(task: TaskSpec, model, cv_result: dict, classes=None):
+def save_bundle(task: TaskSpec, model, cv_result: dict, classes=None, feature_cols: Optional[list[str]] = None):
+    resolved_cols = list(feature_cols) if feature_cols is not None else list(task.feature_cols)
     bundle = {
         "task": task.name,
         "kind": task.kind,
-        "feature_cols": task.feature_cols,
+        "feature_cols": resolved_cols,
         "reliability": task.reliability,
         "cv_result": cv_result,
         "classes": list(classes) if classes is not None else None,

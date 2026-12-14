@@ -209,3 +209,81 @@ def test_every_fruit_in_exactly_one_test_fold(synthetic_df):
         f"Not all fruits appeared in a test fold. "
         f"Missing: {unique_fruits - tested_fruits}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Test 6: common.cross_validate itself must never leak groups
+# ---------------------------------------------------------------------------
+
+def test_common_cross_validate_no_group_leakage(synthetic_df):
+    """
+    Directly tests common.cross_validate by injecting a recording model builder
+    and verifying zero fruit_id overlap between train and test in every fold.
+    """
+    import pathlib
+    root = str(pathlib.Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import common
+
+    recorded_folds = []
+
+    class RecordingModel:
+        def __init__(self):
+            self.train_groups = set()
+            self.test_groups = set()
+
+        def fit(self, X_tr, y_tr):
+            # First column encodes fruit_id strictly for this test
+            self.train_groups = set(X_tr[:, 0].astype(int).tolist())
+            return self
+
+        def predict(self, X_te):
+            self.test_groups = set(X_te[:, 0].astype(int).tolist())
+            recorded_folds.append((self.train_groups, self.test_groups))
+            return np.zeros(len(X_te), dtype=int)
+
+    task = common.TaskSpec(
+        name="leakage_probe",
+        kind="classification",
+        csv_path=pathlib.Path("unused.csv"),
+        feature_cols=[],
+        feature_prefix="ch_",
+        target_col="class_3",
+        group_col="fruit_id",
+        group_derive=None,
+        chance_level=1 / 3,
+        reliability="test",
+        model_builder=RecordingModel,
+    )
+
+    groups = synthetic_df["fruit_id"].to_numpy()
+    X_probe = synthetic_df[CHANNEL_COLS].to_numpy(dtype=float).copy()
+    X_probe[:, 0] = groups  # encode group id strictly inside synthetic test matrix
+    y = synthetic_df["class_3"].to_numpy()
+
+    common.cross_validate(task, X_probe, y, groups)
+
+    assert len(recorded_folds) == 5
+    seen_test = []
+    for fold_idx, (tr_g, te_g) in enumerate(recorded_folds):
+        assert tr_g.isdisjoint(te_g), (
+            f"Fold {fold_idx}: common.cross_validate leaked groups {tr_g & te_g}"
+        )
+        seen_test.extend(te_g)
+
+    assert set(seen_test) == set(groups.tolist())
+    assert len(seen_test) == len(set(seen_test)), "A fruit appeared in multiple test folds"
+
+
+def test_brix_groups_rejects_unmatched_filename():
+    """_brix_groups must raise ValueError instead of silently grouping into 'unknown'."""
+    import pathlib
+    root = str(pathlib.Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import common
+
+    bad_df = pd.DataFrame({"filename": ["apple1_1_k.jpg", "unexpected_name.jpg"]})
+    with pytest.raises(ValueError, match="Cannot derive fruit group"):
+        common._brix_groups(bad_df)
