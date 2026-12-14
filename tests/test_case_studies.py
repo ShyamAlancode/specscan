@@ -38,6 +38,8 @@ def predictor():
 
 def test_predictor_case_study_mock_sensor(predictor):
     """Case Study: Sensor Hardware Mock scan prediction."""
+    if predictor.pesticide_model_synth is None or predictor.ripeness_model is None:
+        pytest.skip("Gitignored model artifacts not present in this checkout")
     res = predictor.predict_spectrum(MOCK_APPLE_REFLECTANCE)
     assert isinstance(res, ApplePrediction)
     assert res.pesticide.predicted_class in [0, 1, 2]
@@ -110,6 +112,8 @@ def test_predictor_case_study_real_roomi_extraction(predictor):
 
 def test_predictor_case_study_noisy_sensor_simulation(predictor):
     """Case Study: Noisy hardware sensor simulation."""
+    if predictor.pesticide_model_synth is None:
+        pytest.skip("Gitignored model artifacts not present in this checkout")
     noisy = simulate_scan(
         X=MOCK_APPLE_REFLECTANCE.copy(),
         dark_offset=25.0,
