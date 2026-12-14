@@ -16,7 +16,7 @@ plotly>=5.15.0
 streamlit==1.36.0
 torch==2.14.0
 torchvision==0.29.0
-pillow==12.2.0
+pillow>=10.0.0,<11  # streamlit==1.36.0 requires pillow<11
 PyYAML==6.0.3
 tqdm==4.67.3
 tabulate==0.10.0
