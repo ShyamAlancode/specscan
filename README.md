@@ -3,7 +3,7 @@
 **Portable Multispectral Apple Screening — Pre-Hardware Research Prototype**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/pytest-218%2F218%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-220%20passed-brightgreen.svg)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Streamlit](https://img.shields.io/badge/dashboard-Streamlit-red.svg)](https://streamlit.io/)
 
@@ -233,7 +233,7 @@ project/
 │   └── brix.joblib                 ← R² = −14.3 (CV) — not a useful predictor
 │
 ├── reports/                        ← Machine-readable evaluation reports
-└── tests/                          ← 68 passing unit tests
+└── tests/                          ← 220 collected tests (incl. parametrized)
     ├── test_as7265x_driver.py
     ├── test_calibration.py
     ├── test_channel_schema.py
@@ -258,7 +258,7 @@ pip install -r requirements.txt
 
 ```bash
 pytest tests/ -v
-# Expected: 116 passed
+# Expected: 220 passed (local with datasets/models; CI skips artifact-dependent tests)
 ```
 
 ### 3. Headless Inference (CLI)
