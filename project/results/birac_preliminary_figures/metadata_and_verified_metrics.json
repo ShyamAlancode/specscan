@@ -1,0 +1,88 @@
+{
+  "project": "CFRD: Compact Food Reflectance Device",
+  "proposal": "BIRAC E-YUVA: Portable Multispectral Apple Pesticide-Residue Screening Device",
+  "generation_timestamp": "2026-10-31 12:55:30",
+  "authoritative_dataset": {
+    "dataset_name": "Master Essex Apple Hyperspectral Archive (Tang et al.)",
+    "dataset_path": "d:\\CFRD\\Brixsweetness\\master_essex_hyperspectral_dataset.csv",
+    "dataset_sha256": "cefb3d8c5820111d0c9a601d824e6a15d89f171bee44b20e12ad8297c3a2155c",
+    "n_samples": 417,
+    "n_unique_apples": 109,
+    "n_hyperspectral_bands": 204,
+    "wavelength_range_nm": [
+      397.3,
+      1003.6
+    ],
+    "n_simulated_as7265x_channels": 18,
+    "cultivars": {
+      "Cox's Orange Pippin": 45,
+      "Fuji": 18,
+      "Gala": 18,
+      "Braeburn": 15,
+      "Golden Delicious": 13
+    }
+  },
+  "best_verified_brix_model": {
+    "candidate_id": "FEAT-01",
+    "candidate_name": "SNV + SelectKBest (k=12 in Pipeline) + HistGBR",
+    "feature_class": "Pure Spectral (12 selected channels)",
+    "preprocessing": "Standard Normal Variate (SNV) row-wise scatter correction",
+    "feature_selector": "SelectKBest(score_func=f_regression, k=12, fitted in-pipeline per fold)",
+    "regressor": "HistGradientBoostingRegressor(max_iter=150, max_depth=3, min_samples_leaf=5, random_state=42)",
+    "evaluation_protocol": "Strictly paired 5-fold GroupKFold by physical apple_id (zero multi-view leakage)",
+    "aggregation_method": "Fruit-level arithmetic mean of out-of-fold multi-scan predictions",
+    "verified_metrics": {
+      "fruit_r2": 0.5745140817160214,
+      "fruit_r2_bootstrap_ci95": [
+        0.45334995705090414,
+        0.6653944115651725
+      ],
+      "fruit_rmse_brix": 0.9350788326352407,
+      "fruit_rmse_bootstrap_ci95": [
+        0.7956532430117227,
+        1.093577611186558
+      ],
+      "fruit_mae_brix": 0.7276127378006001,
+      "fruit_mae_bootstrap_ci95": [
+        0.6240913571846508,
+        0.8487413077092163
+      ],
+      "fruit_bias_brix": 0.019026981893280025,
+      "fruit_pearson_r": 0.7585607391785303,
+      "fruit_pearson_p": 1.2574538741516419e-21,
+      "scan_r2": 0.4858379799460524,
+      "scan_rmse_brix": 1.0196961355368424,
+      "scan_mae_brix": 0.7866902581166857
+    }
+  },
+  "feature_selection_audit_task8": {
+    "k_selected": 12,
+    "n_evaluated_channels": 18,
+    "stable_channels_100pct": [
+      "as7265x_410nm",
+      "as7265x_610nm",
+      "as7265x_645nm",
+      "as7265x_760nm",
+      "as7265x_810nm",
+      "as7265x_860nm",
+      "as7265x_900nm",
+      "as7265x_940nm"
+    ],
+    "top_f_regression_channel": "as7265x_940nm (F = 193.65, p = 2.13e-36)",
+    "canonical_soluble_solids_band": "as7265x_900nm (F = 91.93, C-H 3rd overtone)"
+  },
+  "pesticide_screening_scientific_status": {
+    "status": "Pre-hardware proposed research architecture",
+    "physical_hardware_scans": 0,
+    "lc_ms_ms_ground_truth": "Pending physical validation phase under BIRAC E-YUVA grant",
+    "fabricated_data": false,
+    "disclaimer": "No pesticide classification performance is claimed from Brix models. Chemical residue detection requires independent validation against analytical reference methods."
+  },
+  "output_figures": [
+    "figure_01_model_performance.png",
+    "figure_02_actual_vs_predicted_brix.png",
+    "figure_03_spectral_reflectance.png",
+    "figure_04_spectral_feature_analysis.png",
+    "figure_05_proposed_pesticide_workflow.png"
+  ]
+}

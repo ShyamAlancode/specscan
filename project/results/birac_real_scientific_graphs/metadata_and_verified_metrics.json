@@ -1,0 +1,85 @@
+{
+  "project": "CFRD: Compact Food Reflectance Device",
+  "proposal": "BIRAC E-YUVA: Portable Multispectral Apple Pesticide-Residue Screening Device",
+  "timestamp": "2026-10-31 13:09:45",
+  "dataset": {
+    "dataset_name": "Master Essex Apple Hyperspectral Dataset (Tang et al., University of Essex)",
+    "dataset_path": "d:\\CFRD\\Brixsweetness\\master_essex_hyperspectral_dataset.csv",
+    "dataset_sha256": "cefb3d8c5820111d0c9a601d824e6a15d89f171bee44b20e12ad8297c3a2155c",
+    "n_samples": 417,
+    "n_unique_apples": 109,
+    "n_hyperspectral_bands": 204,
+    "wavelength_range_nm": [
+      397.3,
+      1003.6
+    ],
+    "n_simulated_as7265x_channels": 18,
+    "cultivars": {
+      "Cox's Orange Pippin": 45,
+      "Fuji": 18,
+      "Gala": 18,
+      "Braeburn": 15,
+      "Golden Delicious": 13
+    }
+  },
+  "verified_model_feat01": {
+    "candidate_id": "FEAT-01",
+    "candidate_name": "SNV + SelectKBest (k=12 in Pipeline) + HistGBR",
+    "feature_class": "Pure Spectral (12 selected channels)",
+    "evaluation_protocol": "Strictly paired 5-fold GroupKFold by physical apple_id (zero multi-view leakage)",
+    "aggregation": "Fruit-level arithmetic mean of out-of-fold multi-scan predictions",
+    "verified_metrics": {
+      "fruit_r2": 0.5745140817160214,
+      "fruit_rmse_brix": 0.9350788326352407,
+      "fruit_mae_brix": 0.7276127378006002,
+      "fruit_bias_brix": 0.019026981893279945,
+      "fruit_pearson_r": 0.7585607391785303,
+      "fruit_pearson_p": 1.2574538741516419e-21,
+      "bootstrap_ci95_original_report": {
+        "fruit_r2_ci95": [
+          0.45334995705090414,
+          0.6653944115651725
+        ],
+        "fruit_rmse_ci95": [
+          0.7956532430117227,
+          1.093577611186558
+        ],
+        "fruit_mae_ci95": [
+          0.6240913571846508,
+          0.8487413077092163
+        ]
+      }
+    }
+  },
+  "feature_selection_infold_audit": {
+    "method": "SelectKBest(score_func=f_regression, k=12) calculated strictly within training fold",
+    "top_infold_channel": "as7265x_940nm (Mean In-Fold F = 155.46 \u00b1 15.81)",
+    "stable_channels_100pct_frequency": [
+      "as7265x_940nm",
+      "as7265x_860nm",
+      "as7265x_900nm",
+      "as7265x_810nm",
+      "as7265x_760nm",
+      "as7265x_645nm",
+      "as7265x_610nm",
+      "as7265x_410nm"
+    ]
+  },
+  "scientific_integrity_attestation": {
+    "real_data_only": true,
+    "zero_ai_generated_images": true,
+    "zero_fabricated_pesticide_labels": true,
+    "pesticide_screening_status": "Proposed research architecture for BIRAC E-YUVA grant; pending physical AS7265x hardware bring-up and certified LC-MS/MS laboratory chemical validation."
+  },
+  "output_files": [
+    "figure_01_model_performance.png",
+    "figure_02_actual_vs_predicted_brix.png",
+    "figure_03_hyperspectral_reflectance.png",
+    "figure_04_feature_selection_stability.png",
+    "figure_05_proposed_pesticide_architecture.png",
+    "figure_02_actual_vs_predicted_brix_data.csv",
+    "figure_03_spectral_reflectance_data.csv",
+    "figure_04_feature_selection_stability_data.csv",
+    "birac_real_figures_compendium.pdf"
+  ]
+}

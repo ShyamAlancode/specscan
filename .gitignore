@@ -1,0 +1,33 @@
+# =============================================================================
+# CFRD — Compact Food Reflectance Device (Root Workspace)
+# =============================================================================
+# Local raw datasets and backups are kept on disk but excluded from Git.
+# project/.gitignore further excludes data/, trained weights, media, and caches.
+
+# External / local dataset folders
+Brixsweetness/
+Ripeness/
+step1_backup/
+
+# Archives & backups
+*.zip
+*.rar
+*.tar
+*.tar.gz
+*.7z
+
+# Python & IDE caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.vscode/
+.idea/
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
