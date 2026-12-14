@@ -2,7 +2,7 @@
 # Runs the full test suite on every push and pull request.
 # Uses requirements.txt (keeps scikit-learn==1.5.0 pinned) for Python 3.10/3.11 compatibility.
 #
-# Runs the full pytest suite (220 collected test items) on every push and PR.
+# Runs the full pytest suite (223 collected test items) on every push and PR.
 
 name: CI
 

@@ -28,7 +28,7 @@ def train_one(task_name: str):
     task = TASKS[task_name]
     df, X, y, groups = load_task(task)
 
-    cv_result = cross_validate(task, X, y, groups, run_permutation=True, n_permutations=100)
+    cv_result = cross_validate(task, X, y, groups, run_permutation=True, n_permutations=1000)
     print_report(task, cv_result)
 
     # Fit final model on ALL available data for the saved bundle.

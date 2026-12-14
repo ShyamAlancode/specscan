@@ -287,3 +287,66 @@ def test_brix_groups_rejects_unmatched_filename():
     bad_df = pd.DataFrame({"filename": ["apple1_1_k.jpg", "unexpected_name.jpg"]})
     with pytest.raises(ValueError, match="Cannot derive fruit group"):
         common._brix_groups(bad_df)
+
+
+def test_variety_not_labeled_unreliable_without_valid_perm_test():
+    """variety (47.5% vs 20% chance) must NOT be called UNRELIABLE when perm wasn't run."""
+    import pathlib
+    root = str(pathlib.Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import common
+
+    cv_not_run = {
+        "n_samples": 1077,
+        "n_groups": 20,
+        "n_folds": 5,
+        "mean_accuracy": 0.4750,
+        "std_accuracy": 0.1073,
+        "mean_balanced_accuracy": 0.4753,
+        "oof_accuracy": 0.4754,
+        "oof_balanced_accuracy": 0.4753,
+        "chance_level": 0.20,
+        "permutation_status": "not_run",
+    }
+    summary = common.compute_reliability_summary(common.TASKS["variety"], cv_not_run)
+    assert "UNRELIABLE" not in summary
+    assert "ABOVE CHANCE" in summary
+
+
+def test_group_permutation_small_cohort_not_testable():
+    """4-fruit cohort (like brix) must report not_testable rather than a meaningless p-value."""
+    import pathlib
+    from sklearn.model_selection import LeaveOneGroupOut
+    root = str(pathlib.Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import common
+
+    X = np.arange(8, dtype=float).reshape(8, 1)
+    y = np.array([10.0, 10.0, 11.0, 11.0, 12.0, 12.0, 13.0, 13.0])
+    groups = np.array([0, 0, 1, 1, 2, 2, 3, 3])
+    res = common.group_permutation_test(
+        common._ridge_pipeline, X, y, groups, LeaveOneGroupOut(), kind="regression"
+    )
+    assert res["permutation_status"] == "not_testable"
+    assert res["permutation_pvalue"] is None
+    assert "4 fruits" in res["permutation_note"]
+
+
+def test_group_permutation_rejects_within_group_varying_labels():
+    """group_permutation_test must raise when labels change within the same fruit."""
+    import pathlib
+    from sklearn.model_selection import GroupKFold
+    root = str(pathlib.Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import common
+
+    X = np.arange(12, dtype=float).reshape(12, 1)
+    y = np.array([0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1])
+    groups = np.repeat(np.arange(6), 2)
+    with pytest.raises(ValueError, match="not constant per fruit"):
+        common.group_permutation_test(
+            common._lda_pipeline, X, y, groups, GroupKFold(n_splits=3)
+        )
