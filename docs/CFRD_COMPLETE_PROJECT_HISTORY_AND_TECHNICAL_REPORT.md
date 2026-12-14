@@ -6,7 +6,7 @@
 >
 > This monograph contains claims that were found to be unsupported, exaggerated, or
 > factually incorrect by a third-party AI audit. The authoritative corrected document is
-> **[`project/AUDIT_CORRECTIONS.md`](project/AUDIT_CORRECTIONS.md)**.
+> **[`AUDIT_CORRECTIONS.md`](../AUDIT_CORRECTIONS.md)**.
 >
 > Specific corrections:
 > - "Specim IQ 300 bands" → Specim IQ has **204 bands** (Roomi cubes are a different instrument)
@@ -16,7 +16,7 @@
 > - "100% sensitivity" → Only meaningful when paired with specificity (30%). Predicting "treated" for all gets 64.3%
 > - The pre-registered held-out test (P_MA1) gave Macro-F1 **35–42%** and was not previously reported
 >
-> See [`project/FINAL_BASELINE.md`](project/FINAL_BASELINE.md) for the corrected frozen benchmark table.
+> See [`FINAL_BASELINE.md`](../FINAL_BASELINE.md) for the corrected frozen benchmark table.
 
 > **Project Title:** Compact Food Reflectance Device (CFRD)
 > **Hardware Target:** Raspberry Pi 5 + AMS AS7265x Tri-Spectral Sensor Array (18 Channels, 410–940 nm)

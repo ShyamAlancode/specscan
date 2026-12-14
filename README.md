@@ -1,7 +1,9 @@
-# 🍎 CFRD: Compact Food Reflectance Device — Pre-Hardware Research Prototype
+# 🍎 SpecScan (CFRD) — Compact Food Reflectance Device
+
+**Portable Multispectral Apple Screening — Pre-Hardware Research Prototype**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/pytest-116%2F116%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-218%2F218%20passed-brightgreen.svg)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Streamlit](https://img.shields.io/badge/dashboard-Streamlit-red.svg)](https://streamlit.io/)
 

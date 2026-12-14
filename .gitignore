@@ -1,33 +1,115 @@
 # =============================================================================
-# CFRD — Compact Food Reflectance Device (Root Workspace)
+# SpecScan (CFRD) — Clean Repository .gitignore
+# Only source code, scripts, configurations, tests, and documentation are tracked.
+# Datasets, raw/processed images, archives, model weights, and caches are EXCLUDED.
 # =============================================================================
-# Local raw datasets and backups are kept on disk but excluded from Git.
-# project/.gitignore further excludes data/, trained weights, media, and caches.
 
-# External / local dataset folders
-Brixsweetness/
-Ripeness/
-step1_backup/
-
-# Archives & backups
-*.zip
-*.rar
-*.tar
-*.tar.gz
-*.7z
-
-# Python & IDE caches
+# Python bytecode, build & cache artifacts
 __pycache__/
 *.py[cod]
-.pytest_cache/
+*$py.class
+*.pyo
+*.pyd
+*.so
+build/
+dist/
+*.whl
+*.egg-info/
+.eggs/
+
+# Virtual environments & IDEs
 .venv/
 venv/
-.vscode/
+env/
+ENV/
+.env
+.venv*/
 .idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*~
 
-# OS artifacts
+# OS & temporary artifacts
 .DS_Store
 Thumbs.db
 desktop.ini
-*.log
+$RECYCLE.BIN/
 *.tmp
+*.temp
+*.log
+
+# Testing, coverage & Jupyter
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.lcov
+.ipynb_checkpoints/
+*.ipynb
+
+# Streamlit runtime cache
+.streamlit/
+
+# Trained model weights & serialized binaries
+*.pth
+*.pt
+*.joblib
+*.pkl
+*.pickle
+*.h5
+*.hdf5
+*.onnx
+*.ckpt
+*.tflite
+*.pb
+*.weights
+models/brix/
+models/camera/
+models/quality/
+models/treatment_condition/
+models/*.pth
+models/*.pt
+models/*.joblib
+models/*.pkl
+!models/model_manifest.json
+
+# Local raw & processed datasets (never commit)
+data/
+Brixsweetness/
+Ripeness/
+step1_backup/
+*.bil
+*.hdr
+*.raw
+*.dat
+*.xml
+*.mat
+*.hsi
+
+# Compressed archives
+*.zip
+*.tar
+*.tar.gz
+*.tar.bz2
+*.tar.xz
+*.7z
+*.gz
+*.rar
+
+# Image media & generated figure outputs
+*.png
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.bmp
+*.svg
+*.webp
+reports/figures/
+reports/tables/
+reports/*.png
+reports/*.jpg
+reports/*.svg
+reports/*.pdf
