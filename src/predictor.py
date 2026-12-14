@@ -405,6 +405,17 @@ class ApplePredictor:
         if model_obj is None:
             model_obj = self.pesticide_model_synth or self.pesticide_model_real
 
+        if model_obj is None:
+            return PesticideResult(
+                predicted_class=-1,
+                label="Not available (pesticide model artifact not loaded)",
+                confidence=0.0,
+                probabilities={},
+                ood_status="Model Not Loaded",
+                ood_anomaly_score=float("nan"),
+                model_flavor="none",
+            )
+
         pipe = model_obj["pipeline"]
         X = np.asarray(spectrum, dtype=np.float32).reshape(1, -1)
 
