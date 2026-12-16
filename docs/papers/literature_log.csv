@@ -1,0 +1,21 @@
+citation,doi,opened_by,paper_tier,data_physical_fruits_vs_scans,split_used,key_numbers_with_table_or_section,limitation,how_it_differs_from_our_paper,grade
+Otto 2026 (ChemRxiv),10.26434/chemrxiv.15009168,,A,TBD - open paper first,TBD,TBD,TBD,Closest competitor (split tiers + kNN canary); we add HSI classification + pesticide confounds + Essex + 18-ch interaction,U
+Roomi 2023 (Data in Brief 49:109321),10.1016/j.dib.2023.109321 / 10.5281/zenodo.7818714,,A,28 .bil cubes (5 cohorts) / 617 RGB TIFFs,N/A (dataset paper),TBD - verify damaged apples & immersion order,Immersion treatments not mg/kg; shutter differences; A1/F_A1 identity ambiguity,Primary pesticide audit dataset,U
+Tang 2025/2026 (Essex ERDR-00000228 / Discover Food 6(1):335),10.5526/ERDR-00000228,,A,5756 apples (NZ2023/NZ2024/UK2024) in CSVs; local HSI subset=109 apples/417 scans,TBD - verify paper split,TBD,Local workspace has 417-scan subset not full 8 GB cubes,Primary multi-tier ladder dataset (fruit/cultivar/season/country),U
+Kapoor & Narayanan 2023 (Patterns),10.1016/j.patter.2023.100804,,A,Meta-audit across ML fields,Leakage taxonomy,TBD,General ML not spectroscopy-specific,Taxonomy framework for our audit,U
+REFORMS 2024 (Science Advances),10.1126/sciadv.adk3452,,A,Consensus reporting checklist,N/A,TBD,General ML-science reporting,Reporting checklist completed in Paper 1 & 3,U
+Passos 2026 (arXiv 2605.02636),arXiv:2605.02636,,A,TBD,TBD,TBD,TBD,TBD,U
+Kiraly & Toth 2025 (J. Chemom. 39(4)),TBD,,A,TBD,TBD,TBD,TBD,TBD,U
+Hu 2023 (Hami melon),TBD,,B,TBD,TBD,TBD,TBD,Literature audit candidate,U
+Ye 2022 (grape),TBD,,B,TBD,TBD,TBD,TBD,Literature audit candidate,U
+Dai 2025 (kumquat),TBD,,B,TBD,TBD,TBD,TBD,Literature audit candidate,U
+Li 2026 (longan),TBD,,B,TBD,TBD,TBD,TBD,Literature audit candidate,U
+Nazarloo 2021,TBD,,B,TBD,TBD,TBD,TBD,Literature audit candidate,U
+Jiang 2019,TBD,,B,TBD,TBD,TBD,TBD,Literature audit candidate,U
+Das Gupta 2026 (Fruits-360 audit),TBD,,B,TBD,TBD,TBD,TBD,Recording-level leakage analogy (Papers 1 & 3),U
+Esbensen & Geladi 2010,TBD,,B,Background chemometrics,TBD,TBD,TBD,Validation background,U
+Westad & Marini 2015,TBD,,B,Background chemometrics,TBD,TBD,TBD,Validation background,U
+Anderson 2020 (mango),TBD,,B,TBD,TBD,TBD,TBD,Background / parity reference,U
+He 2025 (Foods 14:2679),TBD,,B,TBD,TBD,TBD,TBD,Background,U
+Yaemsuk & Yammen 2024,TBD,,B,TBD,TBD,TBD,TBD,Background,U
+Zhu 2026 (Zenodo 18877376),10.5281/zenodo.18877376,,DO_NOT_USE,320 CSVs / 4572 rows (White/IR/UV 18-ch); NO README inside zip,File-level only (fruit ID unknown),Do not cite until author documents mapping,Missing official class/fruit mapping and acquisition metadata,Excluded from Paper 1 claims until documented,S

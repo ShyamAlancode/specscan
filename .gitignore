@@ -114,7 +114,8 @@ reports/*.jpg
 reports/*.svg
 reports/*.pdf
 
-# Local reference PDFs (not tracked in git)
+# Local reference PDFs & private docs (not tracked in git)
+/private_reference/
 /claude.pdf
 /DOC-20260814-WA0012.pdf
 /Pesticide_Screening_Research_Internship_Report_Enhanced (1).pdf
