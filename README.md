@@ -152,6 +152,37 @@ Used for **Visual Defect Detection** (surface rot, bruising, blemishes via Mobil
 
 ---
 
+### Dataset 5 — Z. Zhu 4-Fruit Multi-Illumination Spectral Dataset (Zenodo, 2026)
+Used for **real 18-channel White / IR / UV multi-illumination screening experiments** (Paper 1).
+
+| Property | Details |
+|:---|:---|
+| **Source** | Z. Zhu, Zenodo (March 2026) |
+| **DOI / Download** | [https://doi.org/10.5281/zenodo.18877376](https://doi.org/10.5281/zenodo.18877376) |
+| **Contents** | 320 CSV files, 4,572 total rows, exactly **18 numeric columns per row** (no headers) |
+| **Illumination Modes** | Filename `<light>`: `1` = White LED (106 files), `2` = IR LED (108 files), `4` = UV LED (106 files) |
+| **Classes / Groups** | Filename `<index>`: `0..11` (~26–27 files each; ~9 per light mode) — clusters into **4 fruit types (`index % 4`) × 3 conditions (`0–3`, `4–7`, `8–11`)** |
+| **Fruits** | Apple, loquat, peach, lychee (exact `index % 4` → fruit and block → control/treatment mapping **must be confirmed** from Zenodo record before making class claims) |
+| **Repeated Scans** | Files contain `5`, `13`, or `25` rows (plus four `2`-row files in `light=2`) — keep all rows of a file together in CV |
+| **Local Status** | ✅ Present at `data/pesticide_screening/data/data/` |
+
+> [!NOTE]
+> `data/pesticide_screening/roomi_raw_hsi/` is currently **empty** in this workspace (raw `.bil` cubes were removed or moved outside `D:\CFRD`). Only the small extracted 18-channel Roomi CSVs remain locally.
+
+---
+
+### Dataset 6 — Future Required Datasets (For Real Claims & MRL Lookup)
+
+| Dataset | Purpose | Required Fields | Source / Cost |
+|:---|:---|:---|:---|
+| **Real AS7265x + Untreated Apples** | Stage 0 hardware repeatability, drift, calibration | `fruit_id`, `batch`, `light_mode`, `temp`, `dark_ref`, `white_ref`, 18 raw channels | Local grocery apples (low cost, no lab needed) |
+| **Real AS7265x + Refractometer Brix** | Validated sweetness (°Bx) on real hardware | Same as above + handheld refractometer `°Brix` per apple | Handheld refractometer (~₹500–₹2,000) |
+| **Real AS7265x + Accredited Lab (LC-MS/MS or GC-MS/MS)** | **Required** for any pesticide detection/concentration claim | `fruit_id`, 18 channels (White/IR/UV), RGB image, compound name, `mg/kg`, `LOD`, `LOQ`, uncertainty, analytical method, harvest batch | NABL-accredited lab or agricultural university collaboration (never spike pesticides yourself) |
+| **FSSAI / Codex MRL Database** | Output #6 regulatory lookup (not ML) | `pesticide`, `commodity`, `country`, `MRL_mg_per_kg`, `source`, `effective_date` | [Codex](https://codex.fao.org/codex-texts/codex-online-databases/pesticides-residues) · [FSSAI](https://fssai.gov.in/) |
+| **Nutritional Lookup Table** | Physical/nutrition estimates (#19–#23) | Per-100g kcal, carbs, sugar, protein, fibre × measured load-cell weight | USDA / IFCT reference tables (clearly labeled as *estimates*) |
+
+---
+
 ### After Downloading: Build Processed CSVs
 
 Once raw datasets are in place, run the extraction scripts in order:
@@ -166,6 +197,123 @@ python scripts/02_build_essex_hyperspectral_dataset.py
 # 3. Generate synthetic Roomi simulation (for smoke testing without raw data)
 python scripts/01b_generate_synthetic_roomi_csv.py
 ```
+
+---
+
+## Step-by-Step Data Processing & ML Pipeline
+
+Follow this exact sequence for every spectral or vision dataset. **Do not skip grouping or calibration.**
+
+### Step 1 — Audit & Inspect Raw Data (Before Any Training)
+1. Count unique files, rows per file, column counts, missing values, and MD5 duplicates.
+2. Identify the **true physical grouping key** (`fruit_id`, or file ID if `fruit_id` is unavailable).
+3. Check for **acquisition confounds** (different shutter/integration times, LED currents, distances, or dates between clean and treated groups).
+4. Plot raw mean ± std spectra per class and per illumination mode (`White`, `IR`, `UV`).
+5. Verify label provenance: distinguish **solution-immersed / synthetic** labels from **lab-confirmed `mg/kg`** labels (*below LOQ ≠ zero residue*).
+
+### Step 2 — Convert & Calibrate to 18 Channels
+- **For hyperspectral cubes (Roomi 300-band / Specim IQ 204-band):** integrate using the AS7265x spectral response function ($Q_j(\lambda)$) and illumination response ($R(\lambda)$):
+  $$S_j = \frac{\sum_\lambda H(\lambda)\,R(\lambda)\,Q_j(\lambda)}{\sum_\lambda R(\lambda)\,Q_j(\lambda)}$$
+  *(Handled by `src/hsi_to_18ch.py` — note: simulated 18-ch readings never substitute for physical hardware.)*
+- **For physical AS7265x / multi-illumination sensors (including Zenodo `10.5281/zenodo.18877376`):**
+  1. Capture **dark reference** ($D$) with LEDs off / dark cap on.
+  2. Capture **white reference** ($W$) on PTFE diffuse white tile under identical LED current and integration time.
+  3. Compute calibrated reflectance: $R = \frac{S - D}{W - D}$ (clip/flag saturated or near-zero denominators).
+  4. Keep illumination modes separated (`White`, `IR`, `UV`) before feature-level comparison and ablation.
+
+### Step 3 — Preprocessing & Feature Extraction (Fit **Inside** Each CV Fold)
+1. Compare **raw/calibrated** vs **1st-derivative differences** ($\Delta ch_i = ch_{i+1} - ch_i$), **ratios**, **SNV**, and **Savitzky–Golay** (note: SNV/SG can *hurt* pre-calibrated narrow datasets — always ablate).
+2. Scale with `StandardScaler` **inside a scikit-learn `Pipeline`** fitted only on `train_idx` (never preprocess the full dataset before splitting).
+3. For multi-illumination data, benchmark **White-only**, **IR-only**, **UV-only**, and **White+IR+UV combined** separately.
+
+### Step 4 — Strict Grouped Validation & Model Comparison
+1. Use `GroupKFold(n_splits=5)` or **Leave-One-Apple-Out (LOAO)** grouped strictly by `fruit_id` (or file ID for Zenodo).
+2. Keep one **locked held-out test set** untouched until the final evaluation (separate orchard/batch/cultivar whenever possible).
+3. Train baselines first, then compare:
+   - **Screening (Model A, binary):** Logistic Regression, **PLS-DA**, **PCA + LDA**, **SVM (RBF)**, Random Forest, XGBoost.
+   - **Compound ID (Model B, multiclass):** SVM, Random Forest, XGBoost, PLS-DA (must allow `UNKNOWN`).
+   - **Concentration (Model C, regression):** PLS Regression, SVR, Random Forest Regressor, XGBoost Regressor *(only with lab `mg/kg` labels)*.
+4. Record **all metrics** (never accuracy alone):
+   - Classification: sensitivity, specificity, balanced accuracy, macro-F1, **AUROC**, **permutation p-value**, confusion matrix, **95% Wilson CI**.
+   - Regression: $R^2$, MAE, RMSE, bias, Pearson $r$ ($p$-value), and empirical prediction intervals.
+
+### Step 5 — Calibration, OOD Detection & Decision Layer
+1. Calibrate probabilities with **Platt scaling** or **isotonic regression**; verify with Brier score and reliability diagram.
+2. Fit **Mahalanobis distance** (`src/ood.py`) / Isolation Forest on validated in-distribution samples to flag unknown chemicals or domain shifts.
+3. Wrap predictions with conformal/empirical uncertainty intervals.
+4. Combine outputs via a **rule-based decision engine** + FSSAI/Codex MRL lookup table. Unvalidated outputs must return `NOT_ESTIMATED` / `INCONCLUSIVE`.
+
+### Step 6 — Freeze Pipeline & Validate on Real Hardware
+1. Save the **entire preprocessing + model pipeline** (not just the classifier) and register its SHA256 hash in `models/model_manifest.json`.
+2. Repeat Steps 1–5 on **real AS7265x scans** — never assume simulated performance transfers to physical hardware.
+3. Benchmark edge latency/memory/power on Raspberry Pi 5 before enclosure integration.
+
+---
+
+## Results Needed to Pass Validation
+
+| Stage / Module | Minimum Passing Criteria | Current Status |
+| :--- | :--- | :--- |
+| **Stage 0 — Hardware bring-up (untreated apples)** | PTFE repeatability CV < 1%, dark-current & LED drift characterized, identical acquisition settings across samples | ⚪ Pending hardware |
+| **Stage 1 — Pesticide feasibility pilot (20–30 apples, lab-paired)** | Scan-level **AUROC ≥ 0.75** and **permutation p < 0.05** under strict LOAO / `GroupKFold` | 🔴 Not passed (Roomi AUROC 0.59, p ≈ 0.19) |
+| **Stage 2 — Pesticide screening (full validation)** | Locked held-out test: **Sensitivity ≥ 80–90%**, **Specificity ≥ 80–90%**, **AUROC > 0.85**, **p < 0.05** | 🔴 Pending real dataset |
+| **Pesticide concentration (mg/kg)** | $R^2 \ge 0.85$ **and** prediction error smaller than the applicable MRL on independent lab-tested fruit | 🔴 No lab `mg/kg` data |
+| **Brix (°Brix) on real AS7265x** | Multi-cultivar `GroupKFold` $R^2 > 0$ beating training-mean baseline on non-Cox/unseen cultivars (ref: Tran & Fukuzawa $R^2_p = 0.861$) | 🔴 Simulated only (Essex 18-ch: −0.03 to 0.43; Cox-dominated) |
+| **RGB Ripeness / Visual Defects** | Re-validated on **apple-level grouped splits**, plus Pi 5 inference latency/size benchmarks | 🟡 Ripeness 91.9% (86.9% ext.); Defects 95.7% (image-level split) |
+
+---
+
+## 33-Feature Scope & Honest Feasibility Matrix
+
+### A. Pesticide Detection — 12 Outputs (3 Core Models + OOD + Rule Engine)
+
+> **Architecture rule:** Do **not** build 12 separate ML models. Build **3 core models** (Screening, Compound ID, Concentration), **1 OOD detector**, **1 MRL lookup table**, and **1 rule-based decision engine**.
+
+| # | Output | Engine | Current Feasibility |
+| :-: | :--- | :--- | :--- |
+| 1 | Residue presence screening | Model A (binary) | 🟡 Unproven — needs real AS7265x + lab pilot |
+| 2 | Detection confidence | Platt / isotonic calibration | 🟡 Valid only after #1 passes |
+| 3 | Pesticide type / compound ID | Model B (multiclass + `UNKNOWN`) | 🔴 Blocked on per-compound lab data |
+| 4 | Multiple pesticide detection | Multilabel classifier | 🔴 Blocked on mixed-residue lab data |
+| 5 | Estimated concentration (mg/kg) | Model C (regression) | 🔴 Blocked on lab `mg/kg` data |
+| 6 | Applicable MRL | FSSAI / Codex lookup table | 🟢 Buildable now (no ML) |
+| 7 | MRL compliance status | Rule-based engine | 🔴 Never claim compliance from optical screening alone |
+| 8 | Residue level relative to MRL (%) | Formula (`est / MRL × 100`) | 🔴 Depends on validated #5 |
+| 9 | Unknown chemical / OOD detection | Mahalanobis (`src/ood.py`) | 🟢 Code exists; recalibrate on real scans |
+| 10 | Prediction uncertainty | Ensemble / conformal intervals | 🟡 Needs real-data calibration |
+| 11 | Lab confirmation recommendation | Rule-based engine | 🟢 Buildable now (`YES` for flagged/uncertain) |
+| 12 | Food-safety screening status | Rule-based status enum | 🟡 Screening flag only — **never** `"SAFE TO EAT"` |
+
+### B. Fruit Identification · C. Physical/Nutrition · D. Quality Parameters
+
+| Group | # | Features | Status |
+| :--- | :-: | :--- | :--- |
+| **B. Fruit ID** | 13, 15 | Fruit identification & confidence | 🟢 Easy (RGB camera or Zenodo 4-fruit data) |
+| | 14 | Variety / cultivar classification | 🟡 47.5% RF baseline (5 cultivars); needs more data |
+| **C. Physical** | 16–18 | Weight (g), dimensions (L/D), volume | 🟢 Load cell (HX711) + fixed-distance camera CV |
+| | 19–23 | Calories, carbs, sugar, protein, fibre | 🟡 Nutritional lookup (per 100g) × measured weight — label as *estimate* |
+| **D. Quality** | 24–25 | Ripeness class & continuous score | 🟢 RGB MobileNetV3 91.9% (score derived from probs/storage) |
+| | 26 | Sweetness (°Brix) | 🟡 Needs real AS7265x + handheld refractometer |
+| | 27 | Bruise detection | 🟡 RGB for surface bruises; subsurface needs NIR + labels |
+| | 28–31 | Rot, cut/crack, black spot, surface defects | 🟢 RGB CNN (95.7% binary baseline; needs apple-level split & subclass labels) |
+| | 32 | Overall external quality grade | 🟢 Rule-based fusion of #16–#17, #24, #27–#31 |
+| | 33 | Surface anomaly / unusual treatment flag | 🟡 Same OOD framework as #9 |
+
+---
+
+## 3-Paper Team Research Plan
+
+**Team:** Shyamalan T · Soorya G · Rubikha M (2nd Year CSE–AIML, Sri Eshwar College of Engineering, Coimbatore)  
+**Mentor:** Dr. H. Anandakumar (Professor & Head – Research)
+
+| Paper | Lead Author | Focus & Core Contribution | Readiness / Cost |
+| :--- | :--- | :--- | :--- |
+| **Paper 1** | **Shyamalan T** | *Low-Cost 18-Ch Multi-Illumination (White/IR/UV) Pesticide-Risk Screening:* Roomi leakage audit (82%→56% LOAO, `P_MA1` failure) + Zenodo `10.5281/zenodo.18877376` White vs IR vs UV ablation + OOD/uncertainty-aware 12-output framework | 🟢 Start **now** (₹0) |
+| **Paper 2** | **Soorya G** | *CFRD Hardware Chamber, Calibration & Cultivar-Aware °Brix:* Raspberry Pi 5 + AS7265x + PTFE dark/white calibration + CAD enclosure (`cad/chamber_enclosure.scad`) + ₹40k BOM + Essex benchmark + real refractometer Brix validation | 🟡 Wait for AS7265x + cheap refractometer |
+| **Paper 3** | **Rubikha M** | *Lightweight Edge CV for Ripeness, Defects & Quality Grading:* MobileNetV3 / EfficientNet-B0 / ResNet18 ripeness + defect models (apple-level split) + size/volume/grade + **Raspberry Pi 5 latency/size benchmark** | 🟢 Start **now** (₹0) |
+
+> [!WARNING]
+> **Indian Patent Disclosure Rule (Paper 2):** If filing an Indian provisional patent (₹1,600 fee) on the **chamber + calibration sequence**, **file BEFORE submitting or presenting Paper 2** — India has no general grace period for voluntary public disclosure.
 
 ---
 
@@ -250,7 +398,7 @@ project/
 
 ```bash
 git clone https://github.com/ShyamAlancode/Fruit-Screening.git
-cd Fruit-Screening/project
+cd Fruit-Screening
 pip install -r requirements.txt
 ```
 
