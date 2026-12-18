@@ -23,9 +23,11 @@ and raw Roomi 300-band .bil cubes are not stored locally in this workspace.
 
 from __future__ import annotations
 
+import argparse
 import json
+import re
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -160,27 +162,49 @@ def eval_splits(
 
 def split_feature_columns(df: pd.DataFrame) -> Tuple[List[str], List[str]]:
     as_cols = [c for c in df.columns if c.startswith("as7265x_")]
-    meta_cols = {"apple_id", "number", "capture_id", "view", "cultivar", "season", "brix", "firmness", "starch", "pixel_count"}
+    meta_cols = {
+        "apple_id", "number", "tray_number", "capture_id", "view",
+        "cultivar", "season", "country", "brix", "firmness", "starch", "pixel_count",
+    }
     hsi_cols = [c for c in df.columns if c not in meta_cols and not c.startswith("as7265x_")]
+    if not as_cols and hsi_cols:
+        # Simulate 18 AS7265x channels (20 nm FWHM Gaussian) from ch_<wl>nm columns
+        wls = np.array([float(re.search(r"([\d.]+)", c).group(1)) for c in hsi_cols])
+        centers = [410, 435, 460, 485, 510, 535, 560, 585, 610, 645, 680, 705, 730, 760, 810, 860, 900, 940]
+        sigma = 20.0 / 2.354820045
+        X_hsi = df[hsi_cols].to_numpy(dtype=float)
+        for c_nm in centers:
+            w = np.exp(-0.5 * ((wls - c_nm) / sigma) ** 2)
+            w /= w.sum()
+            col_name = f"as7265x_{c_nm}nm"
+            df[col_name] = X_hsi @ w
+            as_cols.append(col_name)
     return hsi_cols, as_cols
 
 
-def run_audit() -> Dict:
-    df = pd.read_csv(ESSEX_CSV)
+def run_audit(input_csv: Optional[Path] = None) -> Dict:
+    csv_path = input_csv or ESSEX_CSV
+    df = pd.read_csv(csv_path)
     hsi_cols, as_cols = split_feature_columns(df)
 
     # Check explicit season/country mapping
     seasons_present = sorted(df["season"].dropna().unique().tolist())
     cultivars_present = sorted(df["cultivar"].dropna().unique().tolist())
-    countries = df["season"].astype(str).str[:2]
+    countries = df["country"] if "country" in df.columns else df["season"].astype(str).str[:2]
+
+    season_cohort = (
+        df["country"].astype(str) + "_" + df["season"].astype(str)
+        if "country" in df.columns
+        else df["season"].astype(str)
+    )
 
     results = {
         "dataset": {
-            "path": str(ESSEX_CSV.relative_to(REPO_ROOT)),
+            "path": str(csv_path.relative_to(REPO_ROOT)) if csv_path.is_relative_to(REPO_ROOT) else str(csv_path),
             "rows": int(len(df)),
             "unique_apples": int(df["apple_id"].nunique()),
             "cultivars": df["cultivar"].value_counts().to_dict(),
-            "seasons": df["season"].value_counts().to_dict(),
+            "seasons": season_cohort.value_counts().to_dict(),
             "countries": countries.value_counts().to_dict(),
             "hsi_bands": len(hsi_cols),
             "as7265x_channels": len(as_cols),
@@ -200,8 +224,16 @@ def run_audit() -> Dict:
         y = sub[target].to_numpy(dtype=float)
         apples = sub["apple_id"].to_numpy()
         cultivars = sub["cultivar"].to_numpy()
-        seasons = sub["season"].to_numpy()
-        country_arr = sub["season"].astype(str).str[:2].to_numpy()
+        seasons = (
+            (sub["country"].astype(str) + "_" + sub["season"].astype(str)).to_numpy()
+            if "country" in sub.columns
+            else sub["season"].astype(str).to_numpy()
+        )
+        country_arr = (
+            sub["country"].astype(str).to_numpy()
+            if "country" in sub.columns
+            else sub["season"].astype(str).str[:2].to_numpy()
+        )
 
         for mod_name, cols in [("HSI_204band", hsi_cols), ("AS7265x_18ch", as_cols)]:
             X = sub[cols].to_numpy(dtype=float)
@@ -403,8 +435,16 @@ def format_markdown(results: Dict) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Paper 1 leakage & confounding audit")
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=None,
+        help="Optional CSV path (defaults to data/master_essex_hyperspectral_dataset.csv).",
+    )
+    args = parser.parse_args()
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    results = run_audit()
+    results = run_audit(args.input)
     OUT_JSON.write_text(json.dumps(results, indent=2), encoding="utf-8")
     OUT_MD.write_text(format_markdown(results), encoding="utf-8")
     print(f"Wrote {OUT_JSON}")

@@ -1,0 +1,14 @@
+{
+  "sensor": "ams AS7265x Triad (AS72651 + AS72652 + AS72653)",
+  "source_datasheet": "DS000612 v1-04 (VERIFY every field against downloaded PDF before paper submission)",
+  "wavelength_range_nm": [410, 940],
+  "num_channels": 18,
+  "channels_nm": [410, 435, 460, 485, 510, 535, 560, 585, 610, 645, 680, 705, 730, 760, 810, 860, 900, 940],
+  "nominal_fwhm_nm": 20.0,
+  "wavelength_accuracy_pm_nm": 10.0,
+  "channel_accuracy_pct": 12.0,
+  "half_angle_fov_deg": 20.5,
+  "aperture_spacing_mm": 13.0,
+  "aperture_spacing_note": "NOMINAL PLACEHOLDER — replace with caliper measurement on actual Triad PCB before submission.",
+  "verification_status": "UNVERIFIED_PLACEHOLDER"
+}
