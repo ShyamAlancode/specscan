@@ -152,8 +152,9 @@ Used for **Visual Defect Detection** (surface rot, bruising, blemishes via Mobil
 
 ---
 
-### Dataset 5 — Z. Zhu 4-Fruit Multi-Illumination Spectral Dataset (Zenodo, 2026)
-Used for **real 18-channel White / IR / UV multi-illumination screening experiments** (Paper 1).
+### Dataset 5 — Z. Zhu 4-Fruit Multi-Illumination Spectral Dataset (Zenodo, 2026) — `EXCLUDED / DO_NOT_USE`
+> [!CAUTION]
+> **Excluded from all paper claims (`DO_NOT_USE` in `docs/papers/literature_log.csv`):** The archive contains no README, no verified `index % 4` → fruit mapping, and no confirmed control/treatment labels. Do not cite or use in Paper 1/2/3 until the author documents the metadata.
 
 | Property | Details |
 |:---|:---|
@@ -306,14 +307,14 @@ Follow this exact sequence for every spectral or vision dataset. **Do not skip g
 **Team:** Shyamalan T · Soorya G · Rubikha M (2nd Year CSE–AIML, Sri Eshwar College of Engineering, Coimbatore)  
 **Mentor:** Dr. H. Anandakumar (Professor & Head – Research)
 
-| Paper | Lead Author | Focus & Core Contribution | Readiness / Cost |
+| Paper | Lead Author | Focus & Core Contribution | Readiness / Status |
 | :--- | :--- | :--- | :--- |
-| **Paper 1** | **Shyamalan T** | *Low-Cost 18-Ch Multi-Illumination (White/IR/UV) Pesticide-Risk Screening:* Roomi leakage audit (82%→56% LOAO, `P_MA1` failure) + Zenodo `10.5281/zenodo.18877376` White vs IR vs UV ablation + OOD/uncertainty-aware 12-output framework | 🟢 Start **now** (₹0) |
-| **Paper 2** | **Soorya G** | *CFRD Hardware Chamber, Calibration & Cultivar-Aware °Brix:* Raspberry Pi 5 + AS7265x + PTFE dark/white calibration + CAD enclosure (`cad/chamber_enclosure.scad`) + ₹40k BOM + Essex benchmark + real refractometer Brix validation | 🟡 Wait for AS7265x + cheap refractometer |
-| **Paper 3** | **Rubikha M** | *Lightweight Edge CV for Ripeness, Defects & Quality Grading:* MobileNetV3 / EfficientNet-B0 / ResNet18 ripeness + defect models (apple-level split) + size/volume/grade + **Raspberry Pi 5 latency/size benchmark** | 🟢 Start **now** (₹0) |
+| **Paper 1** | **Shyamalan T** | *Validation-Induced Optimism in Hyperspectral Fruit Analysis:* Roomi pesticide leakage audit + Essex 4-tier ladder (`Random → Fruit → Cultivar → Season/Country`) + 18-ch simulation + Otto 2026 parity + 19-paper hygiene audit (`docs/papers/paper1_draft.md`) | 🟢 **Draft v0.2 complete** (230/230 tests passing; Mac rerun in progress) |
+| **Paper 2** | **Soorya G** | *AS7265x Physical Limits:* 20 nm bandwidth loss, 3-chip parallax & FOV overlap, and Kubelka-Munk pesticide transparency bounds (`scripts/paper2_physics_bounds.py`, `specs/as7265x_verified.json`) | 🟡 Physics bounds built; pending benchtop/Essex-cube parallax & hardware |
+| **Paper 3** | **Rubikha M** | *Leak-Free Edge Fruit Benchmark:* Duplicate/cross-dataset audit + ONNX FP32 vs INT8 quantization + p50/p95/p99 latency (`scripts/paper3_edge_benchmark.py`) + Raspberry Pi 5 thermal benchmark | 🟢 **ONNX FP32/INT8 benchmark complete**; pending Pi 5 hardware & defect dataset |
 
 > [!WARNING]
-> **Indian Patent Disclosure Rule (Paper 2):** If filing an Indian provisional patent (₹1,600 fee) on the **chamber + calibration sequence**, **file BEFORE submitting or presenting Paper 2** — India has no general grace period for voluntary public disclosure.
+> **IPR / Patent Disclosure Note:** Consult your college IPR cell before filing any provisional patent—public GitHub repositories or preprints may already constitute prior public disclosure depending on jurisdiction.
 
 ---
 

@@ -104,7 +104,7 @@ Full table and mandatory disclosure rules are locked in [`docs/papers/frozen_bas
 ## 5. Limitations & Remaining Work Before Submission
 
 1. **Literature audit expansion (optional):** All `19/19` core/background papers in `docs/papers/literature_log.csv` are verified `V` (`docs/papers/literature_audit_table.md`); optionally expand from 12 to 25–30 empirical studies with dual-coder agreement.
-2. **Dataset scale (optional):** Current balanced Essex run covers 214 apples / 834 scans (15 batches across NZ2023, NZ2024, UK2024); running `scripts/stream_essex_full.py` without `--balanced-per-season` extends to all 374 batches (5,756 apples).
+2. **Dataset scale & model class:** Current balanced Essex run covers 214 apples / 834 scans (15 batches across NZ2023, NZ2024, UK2024) using **Ridge regression** rather than Tang et al.'s **ViT** on all 5,756 apples (`10.5526/ERDR-00000228`); therefore, our negative cross-cultivar/season $R^2$ exposes linear spectral domain shift rather than directly refuting Tang's nonlinear ViT $R^2 = 0.75$.
 3. **No physical AS7265x data:** All 18-channel results here are simulated; physical validation with calibrated hardware and accredited LC-MS/MS labels remains future work.
 4. **Clean-machine reproduction & review:** Teammate (Soorya/Rubikha) reruns `scripts/paper1_leakage_audit.py`, `scripts/otto_mango_parity.py`, and `pytest tests/`, followed by internal + faculty review before Zenodo/ChemRxiv/journal submission.
 
